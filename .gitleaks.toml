@@ -1,0 +1,8 @@
+# Utökar gitleaks standardregler. Publika (publishable/anon) Supabase-nycklar är avsedda för webbläsaren
+# och tillåts – de skyddas av RLS. Lägg ALDRIG till hemliga nycklar här.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Publika nycklar som får finnas i klienten"
+regexes = ['''sb_publishable_[A-Za-z0-9_\-]+''']

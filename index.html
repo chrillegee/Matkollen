@@ -2,6 +2,9 @@
 <html lang="sv">
 <head>
 <meta charset="UTF-8">
+<!-- Säkerhet: GitHub Pages kan inte sätta headers, så CSP ligger som meta. Begränsar varifrån skript och data får hämtas. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src 'self' blob: mediastream:; connect-src 'self' https://world.openfoodfacts.org https://dataportal.livsmedelsverket.se https://fonts.googleapis.com https://fonts.gstatic.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Min Matdagbok</title>
 
@@ -305,7 +308,7 @@
   .daily-nutr-lbl { font-size:10px; color:var(--text2); text-transform:uppercase; letter-spacing:0.5px; margin-top:1px; }
 </style>
 <!-- ZXing barcode scanner -->
-<script src="https://unpkg.com/@zxing/library@0.20.0/umd/index.min.js"></script>
+<script src="https://unpkg.com/@zxing/library@0.20.0/umd/index.min.js" integrity="sha384-DOP3OlIzNeWpufSZMxZihUYSqCAZFirsVmSAVg8ItvU9ac1FcQF6ZHjQ9CbCznNS" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 </head>
 <body>
 
@@ -1090,8 +1093,8 @@ function renderMeals(){
           return `
             <div class="food-item">
               <div style="flex:1">
-                <div class="food-name">${f.name}</div>
-                ${f.portion?`<div class="food-portion">${f.portion}</div>`:''}
+                <div class="food-name">${escHtml(f.name)}</div>
+                ${f.portion?`<div class="food-portion">${escHtml(f.portion)}</div>`:''}
                 ${nutrHtml}
               </div>
               <div class="food-pts-badge ${f.pts===0?'pts-zero':''}">${f.pts}</div>
@@ -1123,7 +1126,7 @@ function renderMeals(){
           <div class="quick-foods">
             <div class="quick-label">Snabbval</div>
             <div class="quick-chips">
-              ${qItems.map(f=>`<span class="chip" onclick="chipAdd('${meal.id}','${esc(f.name)}')">${f.name.split(',')[0]} <span class="${f.pts===0?'chip-pts-zero':'chip-pts'}">${f.pts}p</span></span>`).join('')}
+              ${qItems.map(f=>`<span class="chip" onclick="chipAdd('${meal.id}','${esc(f.name)}')">${escHtml(f.name.split(',')[0])} <span class="${f.pts===0?'chip-pts-zero':'chip-pts'}">${f.pts}p</span></span>`).join('')}
             </div>
           </div>
         </div>
@@ -1132,7 +1135,10 @@ function renderMeals(){
   });
 }
 
-function esc(s){return s.replace(/'/g,"\\'");}
+// Säkerhet: escHtml för text i HTML, esc för text i onclick='...'-strängar (JS först, sedan HTML).
+// Produktnamn kommer från Open Food Facts/Livsmedelsverket (öppet redigerbara) och får aldrig tolkas som HTML.
+function escHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function esc(s){return String(s??'').replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
 
 function getDayNutrition(d) {
   const allItems = Object.values(getDay(d).meals).flat();
@@ -1309,7 +1315,7 @@ function renderAcList(mealId, items, q, showLVBadge) {
       onclick="selectAc('${mealId}',${i})" onmouseover="setAcActive('${mealId}',${i})">
       <div style="flex:1">
         <div class="ac-name">${hi(f.name,q.toLowerCase())}${f.fromLV?'<span style="font-size:9px;background:#e8f4ed;color:#3a7d5a;border-radius:4px;padding:1px 5px;margin-left:5px;">SLV</span>':''}</div>
-        <div class="ac-portion">${f.portion}${f.kcal?` · ${f.kcal}kcal · P:${f.protein}g`:''}</div>
+        <div class="ac-portion">${escHtml(f.portion)}${f.kcal?` · ${f.kcal}kcal · P:${f.protein}g`:''}</div>
       </div>
       <div class="ac-pts ${f.pts===0?'ac-pts-zero':''}">${f.pts===0?'0 ✓':f.pts+' pts'}</div>
     </div>`).join('');
@@ -1318,8 +1324,8 @@ function renderAcList(mealId, items, q, showLVBadge) {
 
 function hi(name,q){
   const i=name.toLowerCase().indexOf(q);
-  if(i<0)return name;
-  return name.slice(0,i)+'<strong>'+name.slice(i,i+q.length)+'</strong>'+name.slice(i+q.length);
+  if(i<0)return escHtml(name);
+  return escHtml(name.slice(0,i))+'<strong>'+escHtml(name.slice(i,i+q.length))+'</strong>'+escHtml(name.slice(i+q.length));
 }
 
 function setAcActive(mealId,i){
@@ -1833,7 +1839,7 @@ async function handleBarcode(barcode){
   resultDiv.innerHTML = '<div style="text-align:center;padding:12px;color:var(--text2)">🔍 Söker produkt...</div>';
   const product = await lookupBarcode(barcode);
   if(!product){
-    resultDiv.innerHTML = `<div class="scan-error">❌ Produkten hittades inte (${barcode}). Försök igen eller lägg till manuellt.</div>`;
+    resultDiv.innerHTML = `<div class="scan-error">❌ Produkten hittades inte (${escHtml(barcode)}). Försök igen eller lägg till manuellt.</div>`;
     return;
   }
 
@@ -1845,8 +1851,8 @@ async function handleBarcode(barcode){
 
   resultDiv.innerHTML = `
     <div class="product-card">
-      <div class="product-card-name">${product.name}</div>
-      ${product.brand ? `<div class="product-card-brand">${product.brand}</div>` : ''}
+      <div class="product-card-name">${escHtml(product.name)}</div>
+      ${product.brand ? `<div class="product-card-brand">${escHtml(product.brand)}</div>` : ''}
       <div style="font-size:11px;color:var(--text2);text-align:center;margin-bottom:8px;text-transform:uppercase;letter-spacing:0.5px">Näringsvärden ${perLabel} (från Open Food Facts)</div>
       <div class="nutrition-grid">
         <div class="nutr-box"><div class="nutr-val">${product.kcal}</div><div class="nutr-lbl">kcal</div></div>
@@ -1876,7 +1882,7 @@ function openScannedQtyPicker(mealId){
 
 function showScanError(mealId, msg){
   const r = document.getElementById(`product-result-${mealId}`);
-  if(r) r.innerHTML = `<div class="scan-error">❌ ${msg}</div>`;
+  if(r) r.innerHTML = `<div class="scan-error">❌ ${escHtml(msg)}</div>`;
 }
 
 // Close scanner on overlay click
